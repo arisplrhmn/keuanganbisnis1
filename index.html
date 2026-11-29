@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DompetKu - Catatan Pemasukan, Pengeluaran & Kasbon Bisnis</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Hilangkan panah pada input angka */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Navbar Sederhana -->
+    <nav class="sticky top-0 z-30 bg-white/85 dark:bg-slate-800/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-700">
+        <div class="max-w-5xl mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-sm">
+                    <i class="fa-solid fa-wallet text-base"></i>
+                </div>
+                <span class="font-bold text-lg tracking-tight">DompetKu</span>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button onclick="openJsonModal()" title="Backup & Pindah Data (projects.json)" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-file-export"></i>
+                    <span class="hidden sm:inline">Backup JSON</span>
+                </button>
+                <button onclick="openTransactionModal()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-3.5 py-2 rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center space-x-1.5">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Catat Transaksi</span>
+                </button>
+                <button onclick="toggleDarkMode()" title="Ganti Tema" class="p-2.5 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                    <i id="themeIcon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Konten Utama -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- BAGIAN DOMPET (BCA & CASH + TOTAL) -->
+        <section class="space-y-3">
+            <!-- Total Keseluruhan -->
+            <div class="bg-gradient-to-r from-slate-800 to-slate-900 dark:from-slate-800 dark:to-slate-950 text-white p-5 rounded-2xl shadow-md flex justify-between items-center border border-slate-700">
+                <div>
+                    <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Total Semua Saldo</p>
+                    <h1 id="totalBalanceDisplay" class="text-2xl sm:text-3xl font-bold mt-1">Rp 0</h1>
+                </div>
+                <div class="text-right text-xs space-y-1">
+                    <div class="text-emerald-400 font-medium">
+                        <i class="fa-solid fa-arrow-down mr-1"></i>Masuk: <span id="totalIncomeDisplay">Rp 0</span>
+                    </div>
+                    <div class="text-rose-400 font-medium">
+                        <i class="fa-solid fa-arrow-up mr-1"></i>Keluar: <span id="totalExpenseDisplay">Rp 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Dompet BCA & CASH -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <!-- Dompet BCA -->
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+                    <div class="flex items-center space-x-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-sm border border-blue-100 dark:border-blue-800/50">
+                            BCA
+                        </div>
+                        <div>
+                            <div class="flex items-center space-x-1.5">
+                                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Rekening BCA</span>
+                            </div>
+                            <p id="bcaBalanceDisplay" class="text-lg font-bold text-slate-800 dark:text-white mt-0.5">Rp 0</p>
+                        </div>
+                    </div>
+                    <button onclick="openEditWalletModal('BCA')" title="Edit Saldo BCA" class="p-2.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-xl transition-colors">
+                        <i class="fa-solid fa-pen text-sm"></i>
+                    </button>
+                </div>
+
+                <!-- Dompet CASH -->
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+                    <div class="flex items-center space-x-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg border border-emerald-100 dark:border-emerald-800/50">
+                            <i class="fa-solid fa-money-bill-wave"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center space-x-1.5">
+                                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Dompet Cash</span>
+                            </div>
+                            <p id="cashBalanceDisplay" class="text-lg font-bold text-slate-800 dark:text-white mt-0.5">Rp 0</p>
+                        </div>
+                    </div>
+                    <button onclick="openEditWalletModal('CASH')" title="Edit Saldo Cash" class="p-2.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-xl transition-colors">
+                        <i class="fa-solid fa-pen text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- BAGIAN: KASBON / AMBIL UANG DARI BISNIS (TARGET & BAR PROGRES)      -->
+        <!-- =================================================================== -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-amber-200 dark:border-amber-800/60 shadow-sm overflow-hidden">
+            <!-- Header & Total Target + Bar Progres -->
+            <div class="p-4 sm:p-5 bg-gradient-to-br from-amber-50/90 via-orange-50/60 to-amber-50/90 dark:from-amber-950/40 dark:via-slate-800 dark:to-amber-950/30 border-b border-amber-200/80 dark:border-amber-800/50 space-y-4">
+                
+                <!-- Baris Atas: Judul & Tombol Ambil Kasbon -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm text-lg">
+                            <i class="fa-solid fa-briefcase"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider">Keperluan Pribadi</span>
+                            </div>
+                            <h2 class="font-bold text-base sm:text-lg text-slate-800 dark:text-white mt-0.5">Kasbon / Uang Dari Bisnis</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Target pengembalian dana bisnis yang dipakai pribadi</p>
+                        </div>
+                    </div>
+
+                    <button onclick="openKasbonModal()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center space-x-1.5 shrink-0">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Ambil / Kasbon Baru</span>
+                    </button>
+                </div>
+
+                <!-- Ringkasan Angka & Bar Progres Keseluruhan -->
+                <div class="bg-white/90 dark:bg-slate-900/70 p-4 rounded-xl border border-amber-200/70 dark:border-amber-800/40 space-y-3">
+                    <div class="grid grid-cols-3 gap-2 sm:gap-4 text-center sm:text-left">
+                        <div>
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Diambil</p>
+                            <p id="totalKasbonOriginalDisplay" class="text-xs sm:text-base font-bold text-slate-700 dark:text-slate-200 mt-0.5">Rp 0</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Sudah Dicicil</p>
+                            <p id="totalKasbonPaidDisplay" class="text-xs sm:text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Rp 0</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Sisa Target Bayar</p>
+                            <p id="totalKasbonDisplay" class="text-sm sm:text-lg font-bold text-amber-600 dark:text-amber-400 mt-0.5">Rp 0</p>
+                        </div>
+                    </div>
+
+                    <!-- Bar Progres -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-[11px] font-semibold">
+                            <span class="text-slate-500 dark:text-slate-400">Progres Pelunasan</span>
+                            <span id="kasbonProgressPercent" class="text-emerald-600 dark:text-emerald-400 font-bold">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="kasbonProgressBar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daftar Rincian Kasbon / Uang Dari Bisnis -->
+            <div id="kasbonList" class="divide-y divide-slate-100 dark:divide-slate-700/70">
+                <!-- Diisi via JavaScript -->
+            </div>
+
+            <!-- Tampilan Kosong Kasbon -->
+            <div id="emptyStateKasbon" class="hidden py-8 px-4 text-center">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Tidak ada tanggungan kasbon / pengambilan uang bisnis saat ini.</p>
+            </div>
+        </section>
+
+        <!-- BAGIAN FILTER & RIWAYAT TRANSAKSI (PISAH KOLOM BCA | CASH) -->
+        <section class="space-y-4">
+            <!-- Header & Filter Jenis Transaksi -->
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                    <h2 class="font-bold text-base">Riwayat Transaksi Dompet</h2>
+                </div>
+                
+                <!-- Filter Tipe Transaksi -->
+                <div class="flex items-center space-x-2 text-xs">
+                    <span class="text-slate-400 font-medium">Tampilkan:</span>
+                    <select id="filterType" onchange="renderAll()" class="px-3 py-2 bg-slate-100 dark:bg-slate-700 rounded-xl font-medium outline-none cursor-pointer">
+                        <option value="ALL">Semua Jenis</option>
+                        <option value="IN">Pemasukan Saja</option>
+                        <option value="OUT">Pengeluaran Saja</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Grid 2 Kolom: Kolom BCA | Kolom CASH -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                
+                <!-- KOLOM 1: RIWAYAT BCA -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3.5 bg-blue-50/70 dark:bg-blue-900/20 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-xs">BCA</span>
+                            <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Riwayat Rekening BCA</h3>
+                        </div>
+                        <span id="bcaTxCount" class="text-xs font-semibold text-blue-600 dark:text-blue-400">0 transaksi</span>
+                    </div>
+
+                    <div id="transactionListBCA" class="divide-y divide-slate-100 dark:divide-slate-700/70">
+                        <!-- Diisi via JavaScript -->
+                    </div>
+
+                    <div id="emptyStateBCA" class="hidden py-10 px-4 text-center">
+                        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Belum ada transaksi di BCA</p>
+                    </div>
+                </div>
+
+                <!-- KOLOM 2: RIWAYAT CASH -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3.5 bg-emerald-50/70 dark:bg-emerald-900/20 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-xs">CASH</span>
+                            <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Riwayat Dompet Cash</h3>
+                        </div>
+                        <span id="cashTxCount" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">0 transaksi</span>
+                    </div>
+
+                    <div id="transactionListCASH" class="divide-y divide-slate-100 dark:divide-slate-700/70">
+                        <!-- Diisi via JavaScript -->
+                    </div>
+
+                    <div id="emptyStateCASH" class="hidden py-10 px-4 text-center">
+                        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Belum ada transaksi di Cash</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+        Format Tanggal: <strong>Tanggal/Bulan/Tahun (DD/MM/YYYY)</strong> &bull; Data tersimpan otomatis
+    </footer>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 1: TAMBAH / EDIT TRANSAKSI (PEMASUKAN / PENGELUARAN)          -->
+    <!-- =================================================================== -->
+    <div id="transactionModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <h3 id="txModalTitle" class="font-bold text-base">Catat Transaksi Baru</h3>
+                <button onclick="closeTransactionModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="editTxId">
+
+                <!-- Pilih Jenis: Pemasukan / Pengeluaran -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Jenis Transaksi</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="btnTypeIn" onclick="setTxType('IN')" class="py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-arrow-down"></i>
+                            <span>Pemasukan</span>
+                        </button>
+                        <button type="button" id="btnTypeOut" onclick="setTxType('OUT')" class="py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-arrow-up"></i>
+                            <span>Pengeluaran</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pilih Dompet: BCA / CASH -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Pilih Dompet</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="btnWalletBCA" onclick="setTxWallet('BCA')" class="py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center justify-center space-x-2">
+                            <span class="font-bold">BCA</span>
+                        </button>
+                        <button type="button" id="btnWalletCASH" onclick="setTxWallet('CASH')" class="py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-money-bill-wave"></i>
+                            <span>Cash</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Nominal Uang -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Nominal (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
+                        <input type="number" id="txAmountInput" placeholder="0" min="0" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-base font-bold outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Keterangan -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Keterangan</label>
+                    <input type="text" id="txDescInput" placeholder="Contoh: Gaji, Makan siang, Beli bensin..." 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm outline-none focus:border-emerald-500">
+                </div>
+
+                <!-- Tanggal (Format tampilan DD/MM/YYYY) -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tanggal Transaksi</label>
+                    <input type="date" id="txDateInput" 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm outline-none focus:border-emerald-500">
+                    <p class="text-[11px] text-slate-400 mt-1">Format Tampilan: <span id="txDatePreview" class="font-bold text-emerald-600 dark:text-emerald-400">-</span></p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end space-x-2.5">
+                <button onclick="closeTransactionModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button onclick="saveTransaction()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL BARU: TAMBAH / EDIT KASBON / AMBIL UANG DARI BISNIS           -->
+    <!-- =================================================================== -->
+    <div id="kasbonModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            
+            <div class="px-5 py-4 bg-amber-50/70 dark:bg-amber-950/40 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-briefcase text-amber-600 dark:text-amber-400"></i>
+                    <h3 id="kasbonModalTitle" class="font-bold text-base">Catat Uang Dari Bisnis</h3>
+                </div>
+                <button onclick="closeKasbonModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="editKasbonId">
+
+                <!-- Sumber / Judul -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Sumber / Judul Kasbon</label>
+                    <input type="text" id="kasbonTitleInput" placeholder="Contoh: Uang Dari bisnis" value="Uang Dari bisnis"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-semibold outline-none focus:border-amber-500">
+                </div>
+
+                <!-- Nominal yang Diambil (Target Bayar) -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Total Nominal Diambil / Target (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
+                        <input type="number" id="kasbonAmountInput" placeholder="1000000" min="0" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-base font-bold outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <!-- Sudah Dibayar / Cicilan Awal -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Sudah Dibayar / Cicilan (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
+                        <input type="number" id="kasbonPaidInput" placeholder="0" min="0" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Keterangan Keperluan Pribadi -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Keperluan Pribadi / Catatan</label>
+                    <input type="text" id="kasbonDescInput" placeholder="Contoh: 1jt diambil untuk keperluan pribadi..." 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm outline-none focus:border-amber-500">
+                </div>
+
+                <!-- Tanggal Ambil -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tanggal Diambil</label>
+                    <input type="date" id="kasbonDateInput" 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm outline-none focus:border-amber-500">
+                    <p class="text-[11px] text-slate-400 mt-1">Format Tampilan: <span id="kasbonDatePreview" class="font-bold text-amber-600 dark:text-amber-400">-</span></p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end space-x-2.5">
+                <button onclick="closeKasbonModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button onclick="saveKasbon()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL BARU: BAYAR CICIL KASBON BISNIS                               -->
+    <!-- =================================================================== -->
+    <div id="cicilModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            
+            <div class="px-5 py-4 bg-emerald-50/70 dark:bg-emerald-950/40 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-money-check-dollar text-emerald-600 dark:text-emerald-400"></i>
+                    <h3 class="font-bold text-base">Bayar Cicil Kasbon Bisnis</h3>
+                </div>
+                <button onclick="closeCicilModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="cicilKasbonId">
+
+                <!-- Info Kasbon & Sisa Target -->
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                    <div>
+                        <p id="cicilKasbonTitle" class="font-bold text-sm text-slate-800 dark:text-white">Uang Dari bisnis</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Sisa yang harus dibayar:</p>
+                    </div>
+                    <div class="text-right">
+                        <p id="cicilRemainingDisplay" class="font-bold text-base text-amber-600 dark:text-amber-400">Rp 0</p>
+                        <button type="button" onclick="fillFullCicil()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Bayar Lunas Semua</button>
+                    </div>
+                </div>
+
+                <!-- Nominal Cicilan -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Nominal Bayar Cicil (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
+                        <input type="number" id="cicilAmountInput" placeholder="0" min="0" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-base font-bold outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Potong Saldo Dompet (Opsional) -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Sumber Dana Pembayaran</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="btnCicilWalletNONE" onclick="setCicilWallet('NONE')" class="py-2 rounded-xl text-xs font-semibold border transition-all text-center">
+                            Catat Saja
+                        </button>
+                        <button type="button" id="btnCicilWalletBCA" onclick="setCicilWallet('BCA')" class="py-2 rounded-xl text-xs font-semibold border transition-all text-center">
+                            Potong BCA
+                        </button>
+                        <button type="button" id="btnCicilWalletCASH" onclick="setCicilWallet('CASH')" class="py-2 rounded-xl text-xs font-semibold border transition-all text-center">
+                            Potong Cash
+                        </button>
+                    </div>
+                    <p id="cicilWalletHint" class="text-[11px] text-slate-400 mt-1">Hanya menambah progres cicilan tanpa mengubah saldo dompet.</p>
+                </div>
+
+                <!-- Tanggal Bayar -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tanggal Bayar</label>
+                    <input type="date" id="cicilDateInput" 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-sm outline-none focus:border-emerald-500">
+                    <p class="text-[11px] text-slate-400 mt-1">Format Tampilan: <span id="cicilDatePreview" class="font-bold text-emerald-600 dark:text-emerald-400">-</span></p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end space-x-2.5">
+                <button onclick="closeCicilModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button onclick="saveCicil()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Bayar Cicil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 2: EDIT SALDO DOMPET (BCA / CASH)                             -->
+    <!-- =================================================================== -->
+    <div id="editWalletModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <h3 id="walletModalTitle" class="font-bold text-base">Edit Saldo Dompet</h3>
+                <button onclick="closeEditWalletModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="targetWalletName">
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Masukkan jumlah saldo sebenarnya saat ini. Sistem akan menyesuaikan saldo awal secara otomatis agar cocok dengan riwayat transaksi.
+                </p>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Saldo Saat Ini (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">Rp</span>
+                        <input type="number" id="walletBalanceInput" placeholder="0" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-300 dark:border-slate-600 rounded-xl text-base font-bold outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end space-x-2.5">
+                <button onclick="closeEditWalletModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button onclick="saveWalletBalance()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">Update Saldo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 3: KONFIRMASI HAPUS (TRANSAKSI / KASBON)                      -->
+    <!-- =================================================================== -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-200 dark:border-slate-700 text-center fade-in">
+            <div class="w-12 h-12 bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 id="deleteModalTitle" class="font-bold text-base">Hapus Data?</h3>
+            <p id="deleteModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Data yang dihapus tidak dapat dikembalikan.</p>
+            <div class="mt-5 flex space-x-2.5">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600">Batal</button>
+                <button id="confirmDeleteBtn" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 4: POP-UP DETAIL RIWAYAT TRANSAKSI                            -->
+    <!-- =================================================================== -->
+    <div id="detailModal" onclick="if(event.target === this) closeDetailModal()" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <span id="detailBadgeType" class="px-2.5 py-0.5 rounded-full text-xs font-bold">Pemasukan</span>
+                    <span id="detailBadgeWallet" class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">BCA</span>
+                </div>
+                <button onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div>
+                    <p class="text-xs text-slate-400 font-medium">Nominal</p>
+                    <p id="detailAmount" class="text-2xl font-bold mt-0.5">Rp 0</p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-100 dark:border-slate-700">
+                    <p id="detailDescLabel" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Keterangan</p>
+                    <p id="detailDesc" class="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1 break-words leading-relaxed">-</p>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
+                    <span>Tanggal Transaksi:</span>
+                    <span id="detailDate" class="font-bold text-slate-700 dark:text-slate-200">-</span>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center gap-2">
+                <button id="detailDeleteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Hapus</span>
+                </button>
+                <div class="flex space-x-2">
+                    <button id="detailEditBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors flex items-center space-x-1.5">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>Edit</span>
+                    </button>
+                    <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 5: IMPORT & EXPORT FILE projects.json                         -->
+    <!-- =================================================================== -->
+    <div id="jsonModal" onclick="if(event.target === this) closeJsonModal()" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-file-code text-blue-600 dark:text-blue-400"></i>
+                    <h3 class="font-bold text-base">Backup & Pindah Data</h3>
+                </div>
+                <button onclick="closeJsonModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Simpan data saldo, kasbon bisnis, &amp; riwayat ke file <strong class="text-slate-700 dark:text-slate-200">projects.json</strong> untuk dipindahkan ke HP lain, atau muat file yang sudah ada.
+                </p>
+
+                <!-- Export -->
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                    <p class="text-xs font-bold text-slate-700 dark:text-slate-200">1. Eksport ke HP Lain</p>
+                    <button onclick="exportProjectsJson()" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Download projects.json</span>
+                    </button>
+                </div>
+
+                <!-- Import -->
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                    <p class="text-xs font-bold text-slate-700 dark:text-slate-200">2. Import dari File</p>
+                    <label class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all flex items-center justify-center space-x-2 cursor-pointer">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Pilih File projects.json</span>
+                        <input type="file" id="importJsonInput" accept=".json,application/json" onchange="importProjectsJson(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+                <button onclick="closeJsonModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- =================================================================== -->
+    <!-- JAVASCRIPT LOGIC                                                    -->
+    <!-- =================================================================== -->
+    <script>
+        // State Aplikasi
+        let appData = {
+            initialBalances: {
+                BCA: 0,
+                CASH: 0
+            },
+            transactions: [],
+            kasbons: []
+        };
+
+        let currentTxType = 'OUT'; // 'IN' atau 'OUT'
+        let currentTxWallet = 'CASH'; // 'BCA' atau 'CASH'
+        let currentCicilWallet = 'NONE'; // 'NONE', 'BCA', atau 'CASH'
+
+        // Format Rupiah
+        function formatRupiah(angka) {
+            const isNegative = angka < 0;
+            const formatted = new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(Math.abs(angka));
+            return isNegative ? `-${formatted}` : formatted;
+        }
+
+        // Format Tanggal ke Tanggal/Bulan/Tahun (DD/MM/YYYY)
+        function formatDateDDMMYYYY(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        // Dapatkan tanggal hari ini (YYYY-MM-DD)
+        function getTodayISO() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        // Inisialisasi saat halaman dibuka
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadData();
+            renderAll();
+
+            // Update preview format DD/MM/YYYY saat input tanggal berubah
+            document.getElementById('txDateInput').addEventListener('change', (e) => {
+                document.getElementById('txDatePreview').textContent = formatDateDDMMYYYY(e.target.value);
+            });
+            document.getElementById('kasbonDateInput').addEventListener('change', (e) => {
+                document.getElementById('kasbonDatePreview').textContent = formatDateDDMMYYYY(e.target.value);
+            });
+            document.getElementById('cicilDateInput').addEventListener('change', (e) => {
+                document.getElementById('cicilDatePreview').textContent = formatDateDDMMYYYY(e.target.value);
+            });
+        });
+
+        // Simpan & Muat Data dari LocalStorage
+        function loadData() {
+            const saved = localStorage.getItem('dompetku_simple_v1');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appData = {
+                        initialBalances: parsed.initialBalances || { BCA: 0, CASH: 0 },
+                        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                        kasbons: Array.isArray(parsed.kasbons) ? parsed.kasbons.map(k => ({
+                            ...k,
+                            paidAmount: Number(k.paidAmount) || 0,
+                            installments: Array.isArray(k.installments) ? k.installments : []
+                        })) : [
+                            {
+                                id: 'kb-1',
+                                title: 'Uang Dari bisnis',
+                                amount: 1000000,
+                                paidAmount: 0,
+                                desc: '1jt diambil untuk keperluan pribadi',
+                                date: getTodayISO(),
+                                installments: []
+                            }
+                        ]
+                    };
+                    if (!parsed.kasbons) saveData();
+                } catch (e) {
+                    console.error('Gagal memuat data', e);
+                }
+            } else {
+                // Data awal termasuk contoh Uang Dari bisnis 1jt diambil
+                appData = {
+                    initialBalances: { BCA: 1500000, CASH: 250000 },
+                    transactions: [
+                        { id: 'tx-1', type: 'IN', wallet: 'BCA', amount: 500000, desc: 'Bonus Proyek', date: getTodayISO() },
+                        { id: 'tx-2', type: 'OUT', wallet: 'CASH', amount: 35000, desc: 'Makan Siang & Kopi', date: getTodayISO() }
+                    ],
+                    kasbons: [
+                        {
+                            id: 'kb-1',
+                            title: 'Uang Dari bisnis',
+                            amount: 1000000,
+                            paidAmount: 0,
+                            desc: '1jt diambil untuk keperluan pribadi',
+                            date: getTodayISO(),
+                            installments: []
+                        }
+                    ]
+                };
+                saveData();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('dompetku_simple_v1', JSON.stringify(appData));
+        }
+
+        // Hitung Saldo BCA, CASH, Pemasukan, dan Pengeluaran
+        function calculateBalances() {
+            let bcaNet = 0;
+            let cashNet = 0;
+            let totalIn = 0;
+            let totalOut = 0;
+
+            appData.transactions.forEach(tx => {
+                const amt = Number(tx.amount) || 0;
+                if (tx.type === 'IN') {
+                    totalIn += amt;
+                    if (tx.wallet === 'BCA') bcaNet += amt;
+                    if (tx.wallet === 'CASH') cashNet += amt;
+                } else {
+                    totalOut += amt;
+                    if (tx.wallet === 'BCA') bcaNet -= amt;
+        // Render Bagian Kasbon / Uang Dari Bisnis + Bar Progres
+        function renderKasbonList() {
+            const listEl = document.getElementById('kasbonList');
+            const emptyEl = document.getElementById('emptyStateKasbon');
+            const totalOriginalEl = document.getElementById('totalKasbonOriginalDisplay');
+            const totalPaidEl = document.getElementById('totalKasbonPaidDisplay');
+            const totalRemainingEl = document.getElementById('totalKasbonDisplay');
+            const progressPercentEl = document.getElementById('kasbonProgressPercent');
+            const progressBarEl = document.getElementById('kasbonProgressBar');
+
+            const sortedKasbons = [...appData.kasbons].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            let totalOriginal = 0;
+            let totalPaid = 0;
+            let totalRemaining = 0;
+
+            sortedKasbons.forEach(item => {
+                const amt = Number(item.amount) || 0;
+                const paid = Math.min(amt, Number(item.paidAmount) || 0);
+                totalOriginal += amt;
+                totalPaid += paid;
+                totalRemaining += Math.max(0, amt - paid);
+            });
+
+            const overallPercent = totalOriginal > 0 ? Math.min(100, Math.round((totalPaid / totalOriginal) * 100)) : 0;
+
+            totalOriginalEl.textContent = formatRupiah(totalOriginal);
+            totalPaidEl.textContent = formatRupiah(totalPaid);
+            totalRemainingEl.textContent = formatRupiah(totalRemaining);
+            progressPercentEl.textContent = `${overallPercent}%`;
+            progressBarEl.style.width = `${overallPercent}%`;
+
+            listEl.innerHTML = '';
+
+            if (sortedKasbons.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+
+            sortedKasbons.forEach(item => {
+                const amt = Number(item.amount) || 0;
+                const paid = Math.min(amt, Number(item.paidAmount) || 0);
+                const remaining = Math.max(0, amt - paid);
+                const isPaidOff = remaining === 0 && amt > 0;
+                const percent = amt > 0 ? Math.min(100, Math.round((paid / amt) * 100)) : 0;
+
+                const row = document.createElement('div');
+                row.className = 'p-4 sm:p-5 hover:bg-amber-50/30 dark:hover:bg-amber-950/20 transition-colors space-y-3';
+
+                row.innerHTML = `
+                    <!-- Baris Atas Item: Judul, Keterangan & Aksi -->
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div class="flex items-start space-x-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl ${isPaidOff ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400'} flex items-center justify-center shrink-0 mt-0.5 text-sm">
+                                <i class="fa-solid ${isPaidOff ? 'fa-circle-check' : 'fa-hand-holding-dollar'}"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="font-bold text-sm text-slate-800 dark:text-slate-100">${escapeHTML(item.title)}</p>
+                                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-medium">
+                                        <i class="fa-regular fa-calendar mr-1"></i>${formatDateDDMMYYYY(item.date)}
+                                    </span>
+                                    ${isPaidOff ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold uppercase">Lunas</span>' : ''}
+                                </div>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 break-words">${escapeHTML(item.desc || 'Diambil untuk keperluan pribadi')}</p>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Bayar Cicil, Edit, Hapus -->
+                        <div class="flex items-center justify-end space-x-1.5 shrink-0">
+                            ${!isPaidOff ? `
+                            <button onclick="openCicilModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition-all flex items-center space-x-1.5">
+                                <i class="fa-solid fa-money-check-dollar"></i>
+                                <span>Bayar Cicil</span>
+                            </button>
+                            ` : ''}
+                            <button onclick="openKasbonModal('${item.id}')" title="Edit Kasbon" class="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            <button onclick="openDeleteKasbonModal('${item.id}')" title="Hapus Kasbon" class="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Baris Bawah Item: Bar Progres & Detail Cicilan -->
+                    <div class="pl-0 sm:pl-12 space-y-1.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                            <div class="flex items-center space-x-3">
+                                <span class="text-slate-500 dark:text-slate-400">Dicicil: <strong class="text-emerald-600 dark:text-emerald-400">${formatRupiah(paid)}</strong> / ${formatRupiah(amt)}</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-slate-500 dark:text-slate-400">Sisa: <strong class="${isPaidOff ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${formatRupiah(remaining)}</strong></span>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">${percent}%</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div class="h-full ${isPaidOff ? 'bg-emerald-500' : 'bg-gradient-to-r from-amber-500 to-emerald-500'} rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        // Helper untuk merender item transaksi ke masing-masing kolom dompet
+        function renderWalletList(transactions, listElementId, emptyElementId) {
+            const listContainer = document.getElementById(listElementId);
+            const emptyState = document.getElementById(emptyElementId);
+            listContainer.innerHTML = '';
+
+            if (transactions.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            transactions.forEach(tx => {
+                const isIncome = tx.type === 'IN';
+
+                const row = document.createElement('div');
+                row.onclick = () => openDetailModal(tx.id);
+                row.className = 'p-3.5 flex items-center justify-between gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors cursor-pointer';
+                
+                row.innerHTML = `
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-xs ${isIncome ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'}">
+                            <i class="fa-solid ${isIncome ? 'fa-arrow-down' : 'fa-arrow-up'}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">${escapeHTML(tx.desc)}</p>
+                            <div class="flex items-center space-x-1.5 mt-0.5 text-[11px] text-slate-400">
+                                <span><i class="fa-regular fa-calendar mr-1"></i>${formatDateDDMMYYYY(tx.date)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <span class="font-bold text-xs sm:text-sm ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                            ${isIncome ? '+' : '-'} ${formatRupiah(tx.amount)}
+                        </span>
+                        
+                        <div class="flex items-center" onclick="event.stopPropagation()">
+                            <button onclick="openTransactionModal('${tx.id}')" title="Edit Transaksi" class="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg transition-colors">
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            <button onclick="openDeleteModal('${tx.id}')" title="Hapus Transaksi" class="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // MODAL TAMBAH & EDIT KASBON / UANG DARI BISNIS
+        // ==========================================
+        function openKasbonModal(id = null) {
+            const modal = document.getElementById('kasbonModal');
+            const modalTitle = document.getElementById('kasbonModalTitle');
+            const editId = document.getElementById('editKasbonId');
+            const titleInput = document.getElementById('kasbonTitleInput');
+            const amountInput = document.getElementById('kasbonAmountInput');
+            const paidInput = document.getElementById('kasbonPaidInput');
+            const descInput = document.getElementById('kasbonDescInput');
+            const dateInput = document.getElementById('kasbonDateInput');
+
+            if (id) {
+                const item = appData.kasbons.find(k => k.id === id);
+                if (!item) return;
+
+                modalTitle.textContent = 'Edit Uang Dari Bisnis';
+                editId.value = item.id;
+                titleInput.value = item.title;
+                amountInput.value = item.amount;
+                paidInput.value = item.paidAmount || 0;
+                descInput.value = item.desc;
+                dateInput.value = item.date;
+            } else {
+                modalTitle.textContent = 'Tambah Kasbon / Uang Dari Bisnis';
+                editId.value = '';
+                titleInput.value = 'Uang Dari bisnis';
+                amountInput.value = '';
+                paidInput.value = 0;
+                descInput.value = '';
+                dateInput.value = getTodayISO();
+            }
+
+            document.getElementById('kasbonDatePreview').textContent = formatDateDDMMYYYY(dateInput.value);
+            modal.classList.remove('hidden');
+            setTimeout(() => amountInput.focus(), 100);
+        }
+
+        function closeKasbonModal() {
+            document.getElementById('kasbonModal').classList.add('hidden');
+        }
+
+        function saveKasbon() {
+            const id = document.getElementById('editKasbonId').value;
+            const title = document.getElementById('kasbonTitleInput').value.trim() || 'Uang Dari bisnis';
+            const amount = parseFloat(document.getElementById('kasbonAmountInput').value);
+            const paidRaw = parseFloat(document.getElementById('kasbonPaidInput').value) || 0;
+            const desc = document.getElementById('kasbonDescInput').value.trim() || 'Diambil untuk keperluan pribadi';
+            const date = document.getElementById('kasbonDateInput').value;
+
+            if (!amount || amount <= 0) {
+                showToast('Masukkan nominal target yang valid!', 'error');
+                document.getElementById('kasbonAmountInput').focus();
+                return;
+            }
+
+            if (paidRaw < 0 || paidRaw > amount) {
+                showToast('Nominal cicilan tidak boleh melebihi total target!', 'error');
+                document.getElementById('kasbonPaidInput').focus();
+                return;
+            }
+
+            if (!date) {
+                showToast('Pilih tanggal pengambilan!', 'error');
+                return;
+            }
+
+            if (id) {
+                const index = appData.kasbons.findIndex(k => k.id === id);
+                if (index !== -1) {
+                    const existingInstallments = appData.kasbons[index].installments || [];
+                    appData.kasbons[index] = { id, title, amount, paidAmount: paidRaw, desc, date, installments: existingInstallments };
+                    showToast('Catatan kasbon bisnis diperbarui!', 'success');
+                }
+            } else {
+                appData.kasbons.unshift({
+                    id: 'kb-' + Date.now(),
+                    title,
+                    amount,
+                    paidAmount: paidRaw,
+                    desc,
+                    date,
+                    installments: []
+                });
+                showToast('Kasbon uang bisnis berhasil dicatat!', 'success');
+            }
+
+            saveData();
+            renderAll();
+            closeKasbonModal();
+        }
+
+        // ==========================================
+        // MODAL BAYAR CICIL KASBON BISNIS
+        // ==========================================
+        function setCicilWallet(wallet) {
+            currentCicilWallet = wallet;
+            const wallets = ['NONE', 'BCA', 'CASH'];
+            const hintEl = document.getElementById('cicilWalletHint');
+
+            wallets.forEach(w => {
+                const btn = document.getElementById(`btnCicilWallet${w}`);
+                if (w === wallet) {
+                    btn.className = 'py-2 rounded-xl text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 transition-all text-center';
+                } else {
+                    btn.className = 'py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all text-center';
+                }
+            });
+
+            if (wallet === 'NONE') {
+                hintEl.textContent = 'Hanya menambah progres cicilan tanpa mengurangi saldo BCA/Cash.';
+            } else {
+                hintEl.textContent = `Otomatis mencatat pengeluaran & memotong saldo dompet ${wallet}.`;
+            }
+        }
+
+        function openCicilModal(id) {
+            const item = appData.kasbons.find(k => k.id === id);
+            if (!item) return;
+
+            const remaining = Math.max(0, (Number(item.amount) || 0) - (Number(item.paidAmount) || 0));
+
+            document.getElementById('cicilKasbonId').value = item.id;
+            document.getElementById('cicilKasbonTitle').textContent = item.title;
+            document.getElementById('cicilRemainingDisplay').textContent = formatRupiah(remaining);
+            document.getElementById('cicilAmountInput').value = '';
+            document.getElementById('cicilAmountInput').dataset.maxRemaining = remaining;
+            document.getElementById('cicilDateInput').value = getTodayISO();
+            document.getElementById('cicilDatePreview').textContent = formatDateDDMMYYYY(getTodayISO());
+
+            setCicilWallet('NONE');
+            document.getElementById('cicilModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('cicilAmountInput').focus(), 100);
+        }
+
+        function fillFullCicil() {
+            const maxRem = parseFloat(document.getElementById('cicilAmountInput').dataset.maxRemaining) || 0;
+            document.getElementById('cicilAmountInput').value = maxRem;
+        }
+
+        function closeCicilModal() {
+            document.getElementById('cicilModal').classList.add('hidden');
+        }
+
+        function saveCicil() {
+            const id = document.getElementById('cicilKasbonId').value;
+            const payAmount = parseFloat(document.getElementById('cicilAmountInput').value);
+            const payDate = document.getElementById('cicilDateInput').value;
+
+            const index = appData.kasbons.findIndex(k => k.id === id);
+            if (index === -1) return;
+
+            const item = appData.kasbons[index];
+            const remaining = Math.max(0, (Number(item.amount) || 0) - (Number(item.paidAmount) || 0));
+
+            if (!payAmount || payAmount <= 0) {
+                showToast('Masukkan nominal cicilan yang valid!', 'error');
+                document.getElementById('cicilAmountInput').focus();
+                return;
+            }
+
+            if (payAmount > remaining) {
+                showToast(`Nominal melebihi sisa target (${formatRupiah(remaining)})!`, 'error');
+                document.getElementById('cicilAmountInput').focus();
+                return;
+            }
+
+            if (!payDate) {
+                showToast('Pilih tanggal pembayaran cicilan!', 'error');
+                return;
+            }
+
+            // Update jumlah terbayar pada item kasbon
+            item.paidAmount = (Number(item.paidAmount) || 0) + payAmount;
+            if (!Array.isArray(item.installments)) item.installments = [];
+            item.installments.push({
+                id: 'inst-' + Date.now(),
+                amount: payAmount,
+                wallet: currentCicilWallet,
+                date: payDate
+            });
+
+            // Jika memilih potong saldo dompet BCA/CASH, otomatis catat ke pengeluaran
+            if (currentCicilWallet === 'BCA' || currentCicilWallet === 'CASH') {
+                appData.transactions.unshift({
+                    id: 'tx-' + Date.now(),
+                    type: 'OUT',
+                    wallet: currentCicilWallet,
+                    amount: payAmount,
+                    desc: `Cicil ${item.title}`,
+                    date: payDate
+                });
+            }
+
+            saveData();
+            renderAll();
+            closeCicilModal();
+
+            const newRemaining = Math.max(0, item.amount - item.paidAmount);
+            if (newRemaining === 0) {
+                showToast('Selamat! Kasbon bisnis telah LUNAS!', 'success');
+            } else {
+                showToast(`Cicilan ${formatRupiah(payAmount)} berhasil dicatat!`, 'success');
+            }
+        }
+
+        function openDeleteKasbonModal(id) {
+            const modal = document.getElementById('deleteModal');
+            document.getElementById('deleteModalTitle').textContent = 'Hapus Catatan Kasbon?';
+            document.getElementById('deleteModalDesc').textContent = 'Target pembayaran dari catatan kasbon bisnis ini akan dihapus.';
+            modal.classList.remove('hidden');
+
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                appData.kasbons = appData.kasbons.filter(k => k.id !== id);
+                saveData();
+                renderAll();
+                closeDeleteModal();
+                showToast('Catatan kasbon bisnis telah dihapus.', 'info');
+            };
+        }
+
+        // ==========================================
+        // MODAL TAMBAH & EDIT TRANSAKSI
+        // ==========================================
+        function setTxType(type) {
+            currentTxType = type;
+            const btnIn = document.getElementById('btnTypeIn');
+            const btnOut = document.getElementById('btnTypeOut');
+
+            if (type === 'IN') {
+                btnIn.className = 'py-2.5 rounded-xl text-sm font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 transition-all flex items-center justify-center space-x-2';
+                btnOut.className = 'py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center justify-center space-x-2';
+            } else {
+                btnOut.className = 'py-2.5 rounded-xl text-sm font-semibold border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 transition-all flex items-center justify-center space-x-2';
+                btnIn.className = 'py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center justify-center space-x-2';
+            }
+        }
+
+        function setTxWallet(wallet) {
+            currentTxWallet = wallet;
+            const btnBCA = document.getElementById('btnWalletBCA');
+            const btnCASH = document.getElementById('btnWalletCASH');
+
+            if (wallet === 'BCA') {
+                btnBCA.className = 'py-2.5 rounded-xl text-sm font-semibold border border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 transition-all flex items-center justify-center space-x-2';
+                btnCASH.className = 'py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center justify-center space-x-2';
+            } else {
+                btnCASH.className = 'py-2.5 rounded-xl text-sm font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 transition-all flex items-center justify-center space-x-2';
+                btnBCA.className = 'py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center justify-center space-x-2';
+            }
+        }
+
+        function openTransactionModal(id = null) {
+            const modal = document.getElementById('transactionModal');
+            const title = document.getElementById('txModalTitle');
+            const editId = document.getElementById('editTxId');
+            const amountInput = document.getElementById('txAmountInput');
+            const descInput = document.getElementById('txDescInput');
+            const dateInput = document.getElementById('txDateInput');
+
+            if (id) {
+                const tx = appData.transactions.find(t => t.id === id);
+                if (!tx) return;
+
+                title.textContent = 'Edit Transaksi';
+                editId.value = tx.id;
+                setTxType(tx.type);
+                setTxWallet(tx.wallet);
+                amountInput.value = tx.amount;
+                descInput.value = tx.desc;
+                dateInput.value = tx.date;
+            } else {
+                title.textContent = 'Catat Transaksi Baru';
+                editId.value = '';
+                setTxType('OUT');
+                setTxWallet('CASH');
+                amountInput.value = '';
+                descInput.value = '';
+                dateInput.value = getTodayISO();
+            }
+
+            document.getElementById('txDatePreview').textContent = formatDateDDMMYYYY(dateInput.value);
+            modal.classList.remove('hidden');
+            setTimeout(() => amountInput.focus(), 100);
+        }
+
+        function closeTransactionModal() {
+            document.getElementById('transactionModal').classList.add('hidden');
+        }
+
+        function saveTransaction() {
+            const id = document.getElementById('editTxId').value;
+            const amount = parseFloat(document.getElementById('txAmountInput').value);
+            const desc = document.getElementById('txDescInput').value.trim();
+            const date = document.getElementById('txDateInput').value;
+
+            if (!amount || amount <= 0) {
+                showToast('Masukkan nominal uang yang valid!', 'error');
+                document.getElementById('txAmountInput').focus();
+                return;
+            }
+
+            if (!desc) {
+                showToast('Keterangan transaksi tidak boleh kosong!', 'error');
+                document.getElementById('txDescInput').focus();
+                return;
+            }
+
+            if (!date) {
+                showToast('Pilih tanggal transaksi!', 'error');
+                return;
+            }
+
+            if (id) {
+                const index = appData.transactions.findIndex(t => t.id === id);
+                if (index !== -1) {
+                    appData.transactions[index] = {
+                        id,
+                        type: currentTxType,
+                        wallet: currentTxWallet,
+                        amount,
+                        desc,
+                        date
+                    };
+                    showToast('Transaksi berhasil diperbarui!', 'success');
+                }
+            } else {
+                appData.transactions.unshift({
+                    id: 'tx-' + Date.now(),
+                    type: currentTxType,
+                    wallet: currentTxWallet,
+                    amount,
+                    desc,
+                    date
+                });
+                showToast('Transaksi berhasil dicatat!', 'success');
+            }
+
+            saveData();
+            renderAll();
+            closeTransactionModal();
+        }
+
+        // ==========================================
+        // MODAL EDIT SALDO DOMPET (BCA / CASH)
+        // ==========================================
+        function openEditWalletModal(walletName) {
+            const stats = calculateBalances();
+            const currentBalance = walletName === 'BCA' ? stats.bcaBalance : stats.cashBalance;
+
+            document.getElementById('walletModalTitle').textContent = `Edit Saldo ${walletName}`;
+            document.getElementById('targetWalletName').value = walletName;
+            document.getElementById('walletBalanceInput').value = currentBalance;
+
+            document.getElementById('editWalletModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('walletBalanceInput').focus(), 100);
+        }
+
+        function closeEditWalletModal() {
+            document.getElementById('editWalletModal').classList.add('hidden');
+        }
+
+        function saveWalletBalance() {
+            const walletName = document.getElementById('targetWalletName').value;
+            const desiredBalance = parseFloat(document.getElementById('walletBalanceInput').value);
+
+            if (isNaN(desiredBalance)) {
+                showToast('Masukkan angka saldo yang valid!', 'error');
+                return;
+            }
+
+            const stats = calculateBalances();
+            if (walletName === 'BCA') {
+                appData.initialBalances.BCA = desiredBalance - stats.bcaNet;
+            } else if (walletName === 'CASH') {
+                appData.initialBalances.CASH = desiredBalance - stats.cashNet;
+            }
+
+            saveData();
+            renderAll();
+            closeEditWalletModal();
+            showToast(`Saldo ${walletName} berhasil diubah!`, 'success');
+        }
+
+        // ==========================================
+        // MODAL HAPUS TRANSAKSI
+        // ==========================================
+        function openDeleteModal(id) {
+            const modal = document.getElementById('deleteModal');
+            document.getElementById('deleteModalTitle').textContent = 'Hapus Transaksi?';
+            document.getElementById('deleteModalDesc').textContent = 'Saldo dompet akan otomatis disesuaikan kembali setelah transaksi dihapus.';
+            modal.classList.remove('hidden');
+
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                appData.transactions = appData.transactions.filter(t => t.id !== id);
+                saveData();
+                renderAll();
+                closeDeleteModal();
+                showToast('Transaksi telah dihapus.', 'info');
+            };
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // MODAL DETAIL RIWAYAT TRANSAKSI
+        // ==========================================
+        function openDetailModal(id) {
+            const tx = appData.transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            const isIncome = tx.type === 'IN';
+            const badgeType = document.getElementById('detailBadgeType');
+            const badgeWallet = document.getElementById('detailBadgeWallet');
+            const amountEl = document.getElementById('detailAmount');
+            const descLabel = document.getElementById('detailDescLabel');
+
+            if (isIncome) {
+                badgeType.textContent = 'Pemasukan';
+                badgeType.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
+                amountEl.className = 'text-2xl font-bold mt-0.5 text-emerald-600 dark:text-emerald-400';
+                amountEl.textContent = `+ ${formatRupiah(tx.amount)}`;
+                descLabel.textContent = 'Pemasukan Dari Apa';
+            } else {
+                badgeType.textContent = 'Pengeluaran';
+                badgeType.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300';
+                amountEl.className = 'text-2xl font-bold mt-0.5 text-rose-600 dark:text-rose-400';
+                amountEl.textContent = `- ${formatRupiah(tx.amount)}`;
+                descLabel.textContent = 'Pengeluaran Untuk Apa / Beli Apa';
+            }
+
+            badgeWallet.textContent = tx.wallet;
+            document.getElementById('detailDesc').textContent = tx.desc;
+            document.getElementById('detailDate').textContent = formatDateDDMMYYYY(tx.date);
+
+            document.getElementById('detailEditBtn').onclick = () => {
+                closeDetailModal();
+                openTransactionModal(tx.id);
+            };
+
+            document.getElementById('detailDeleteBtn').onclick = () => {
+                closeDetailModal();
+                openDeleteModal(tx.id);
+            };
+
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // MODAL & FUNGSI IMPORT / EXPORT projects.json
+        // ==========================================
+        function openJsonModal() {
+            document.getElementById('jsonModal').classList.remove('hidden');
+        }
+
+        function closeJsonModal() {
+            document.getElementById('jsonModal').classList.add('hidden');
+        }
+
+        function exportProjectsJson() {
+            try {
+                const jsonString = JSON.stringify(appData, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'projects.json';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showToast('File projects.json berhasil diunduh!', 'success');
+            } catch (err) {
+                showToast('Gagal mengekspor data!', 'error');
+            }
+        }
+
+        function importProjectsJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    
+                    if (!parsed || typeof parsed !== 'object' || !parsed.initialBalances || !Array.isArray(parsed.transactions)) {
+                        throw new Error('Struktur file tidak sesuai');
+                    }
+
+                    appData = {
+                        initialBalances: {
+                            BCA: Number(parsed.initialBalances.BCA) || 0,
+                            CASH: Number(parsed.initialBalances.CASH) || 0
+                        },
+                        transactions: parsed.transactions.map((tx, idx) => ({
+                            id: tx.id || `tx-imp-${Date.now()}-${idx}`,
+                            type: tx.type === 'IN' ? 'IN' : 'OUT',
+                            wallet: tx.wallet === 'BCA' ? 'BCA' : 'CASH',
+                            amount: Number(tx.amount) || 0,
+                            desc: String(tx.desc || 'Transaksi'),
+                            date: tx.date || getTodayISO()
+                        })),
+                        kasbons: Array.isArray(parsed.kasbons) ? parsed.kasbons.map((kb, idx) => ({
+                            id: kb.id || `kb-imp-${Date.now()}-${idx}`,
+                            title: String(kb.title || 'Uang Dari bisnis'),
+                            amount: Number(kb.amount) || 0,
+                            paidAmount: Number(kb.paidAmount) || 0,
+                            desc: String(kb.desc || 'Diambil untuk keperluan pribadi'),
+                            date: kb.date || getTodayISO(),
+                            installments: Array.isArray(kb.installments) ? kb.installments : []
+                        })) : []
+                    };
+
+                    saveData();
+                    renderAll();
+                    closeJsonModal();
+                    showToast(`Berhasil memuat ${appData.transactions.length} transaksi & ${appData.kasbons.length} kasbon!`, 'success');
+                } catch (err) {
+                    showToast('File projects.json tidak valid!', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // TEMA GELAP / TERANG & NOTIFIKASI TOAST
+        // ==========================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem('dompetku_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('themeIcon').className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('dompetku_theme', 'light');
+                icon.className = 'fa-solid fa-moon';
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('dompetku_theme', 'dark');
+                icon.className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bg = 'bg-slate-800 text-white';
+            let icon = 'fa-solid fa-circle-info text-blue-400';
+            if (type === 'success') icon = 'fa-solid fa-circle-check text-emerald-400';
+            if (type === 'error') {
+                bg = 'bg-rose-600 text-white';
+                icon = 'fa-solid fa-circle-exclamation text-white';
+            }
+
+            toast.className = `${bg} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center space-x-2 fade-in pointer-events-auto`;
+            toast.innerHTML = `<i class="${icon}"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s';
+                setTimeout(() => toast.remove(), 250);
+            }, 2500);
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
